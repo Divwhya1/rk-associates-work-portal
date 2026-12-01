@@ -7,7 +7,7 @@ import {
   LayoutDashboard, LogOut, Plus, Search, ShieldCheck, Users, X
 } from "lucide-react";
 import { getSupabase } from "../lib/supabase";
-import { PushControl, disconnectPush } from "./push-control";
+import { PushControl, PushBoundary, disconnectPush } from "./push-control";
 
 type Profile = { id: string; full_name: string; email: string; role: "admin" | "employee"; active: boolean };
 type Task = {
@@ -208,7 +208,7 @@ async function signIn(e: React.FormEvent) {
       <section className="main-area">
         <header className="topbar">
           <div className="breadcrumb">Workspace <span>/</span> <strong>{section}</strong></div>
-          <div className="top-actions"><PushControl userId={profile.id} accessToken={session.access_token}/><div className="role-pill">{isAdmin ? "ADMINISTRATOR" : "EMPLOYEE"}</div><div className="avatar">{(profile.full_name || profile.email).slice(0,1).toUpperCase()}</div><div className="profile-name"><strong>{profile.full_name || profile.email.split("@")[0]}</strong><span>{profile.email}</span></div></div>
+          <div className="top-actions"><PushBoundary key={profile.id}><PushControl userId={profile.id} accessToken={session.access_token}/></PushBoundary><div className="role-pill">{isAdmin ? "ADMINISTRATOR" : "EMPLOYEE"}</div><div className="avatar">{(profile.full_name || profile.email).slice(0,1).toUpperCase()}</div><div className="profile-name"><strong>{profile.full_name || profile.email.split("@")[0]}</strong><span>{profile.email}</span></div></div>
         </header>
 
         <div className="content">
