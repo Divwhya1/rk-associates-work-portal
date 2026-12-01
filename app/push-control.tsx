@@ -32,41 +32,41 @@ async function identity(token: string, userId: string) {
   if (!res.ok) throw new Error("Push identity not configured");
   const data = await res.json();
   if (data.externalId !== userId) throw new Error("Account mismatch");
-  return data.jwt as string;
+  return data.alias as string;
 }
 export async function disconnectPush() {
   if (!sdkPromise) return;
-  try { await Promise.race([serial(async () => { const sdk = await getSDK(); await sdk.logout(); }), new Promise(resolve => setTimeout(resolve, 3000))]); } catch {}
+  try { await Promise.race([serial(async () => { const sdk = await getSDK(); await sdk.User.PushSubscription.optOut(); await sdk.logout(); }), new Promise(resolve => setTimeout(resolve, 3000))]); } catch {}
 }
 export function PushControl({userId,accessToken}:{userId:string;accessToken:string}) {
   const [state,setState] = useState("Preparing alerts…");
   const [sdk,setSdk] = useState<any>(null);
+  const aliasRef = useRef<string | null>(null);
   const tokenRef = useRef(accessToken);
   tokenRef.current = accessToken;
   useEffect(() => {
     let cancelled = false;
     let instance: any;
-    const refresh = async (event: any) => {
-      if (cancelled || event.externalId !== userId) return;
-      try { await instance.updateUserJwt(userId, await identity(tokenRef.current,userId)); } catch {}
-    };
     const sync = () => { if (!cancelled) setState(instance.User.PushSubscription.optedIn ? "Alerts enabled" : "Enable alerts"); };
     void serial(async () => {
-      const jwt = await identity(tokenRef.current,userId);
+      const alias = await identity(tokenRef.current,userId);
       if (cancelled) return;
       instance = await getSDK();
       if (cancelled) return;
       if (!instance.Notifications.isPushSupported()) { setState("Push unsupported"); return; }
-      instance.User.addEventListener("userJwtInvalidated", refresh);
-      await instance.login(userId, jwt);
+      if (instance.User.externalId !== alias) {
+        await instance.User.PushSubscription.optOut();
+        await instance.login(alias);
+      }
+      aliasRef.current = alias;
       if (cancelled) return;
       instance.User.PushSubscription.addEventListener("change", sync);
       setSdk(instance); sync();
     }).catch(() => { if (!cancelled) setState("Alerts unavailable"); });
-    return () => { cancelled=true; if(instance){ instance.User.removeEventListener("userJwtInvalidated", refresh); instance.User.PushSubscription.removeEventListener("change",sync); } };
+    return () => { cancelled=true; if(instance){ instance.User.PushSubscription.removeEventListener("change",sync); } };
   },[userId]);
   async function enable() {
-    if (!sdk || sdk.User.externalId !== userId) return;
+    if (!sdk || sdk.User.externalId !== aliasRef.current) return;
     try { await sdk.Notifications.requestPermission(); if (sdk.Notifications.permission) await sdk.User.PushSubscription.optIn(); setState(sdk.User.PushSubscription.optedIn ? "Alerts enabled" : "Check browser permissions"); }
     catch { setState("Check browser permissions"); }
   }

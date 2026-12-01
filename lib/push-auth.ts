@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 export const appId = "13d8e889-76ab-4ffa-b287-dc7e254f3900";
 export async function authenticate(request: Request) {
@@ -12,4 +13,10 @@ export async function authenticate(request: Request) {
   const { data: profile } = await db.from("profiles").select("id,role,active").eq("id", user.id).single();
   if (!profile?.active) return null;
   return { db, user, profile };
+}
+
+export function pushAlias(userId: string) {
+  const key = process.env.ONESIGNAL_APP_API_KEY;
+  if (!key) throw new Error("Push unavailable");
+  return createHmac("sha256", key).update("rk-associates:web-push:v1:" + userId).digest("hex");
 }
