@@ -104,6 +104,10 @@ async function signIn(e: React.FormEvent) {
   async function createTask(e: React.FormEvent) {
     e.preventDefault();
     if (!supabase || !profile || !form.title.trim() || !form.assigned_to) return;
+    if (process.env.NEXT_PUBLIC_TASK_PUSH_ENABLED !== "true") {
+      await createTaskWithoutPush();
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await supabase.auth.getSession();
@@ -116,6 +120,24 @@ async function signIn(e: React.FormEvent) {
     } catch (error) {
       setToast(error instanceof Error ? error.message : "Task creation could not be confirmed. Refresh before retrying.");
     } finally { setLoading(false); }
+  }
+
+  async function createTaskWithoutPush() {
+    if (!supabase || !profile || !form.title.trim() || !form.assigned_to) return;
+    setLoading(true);
+    const { error } = await supabase.from("tasks").insert({
+      title: form.title.trim(), description: form.description.trim() || null,
+      assigned_to: form.assigned_to, assigned_by: profile.id,
+      due_date: form.due_date || null, priority: form.priority,
+      status: "Not Started", progress: 0
+    });
+    if (error) setToast(error.message);
+    else {
+      setToast("Task created successfully.");
+      setShowCreate(false); setForm(emptyForm);
+      await loadWorkspace(profile.id);
+    }
+    setLoading(false);
   }
 
   async function updateTask(taskId: string, updates: Partial<Task>) {

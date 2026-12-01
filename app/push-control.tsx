@@ -88,10 +88,11 @@ export function PushControl({userId,accessToken,isAdmin,employees}:{userId:strin
   const [testStatus,setTestStatus] = useState("");
   const [sending,setSending] = useState(false);
   const [isTest,setIsTest] = useState(false);
+  const [isProduction,setIsProduction] = useState(false);
   const sdkRef = useRef<any>(null);
   const aliasRef = useRef<string | null>(null);
   const alive = useRef(false);
-  useEffect(() => { alive.current = true; setIsTest(window.location.origin === process.env.NEXT_PUBLIC_ONESIGNAL_TEST_ORIGIN); return () => { alive.current = false; }; }, []);
+  useEffect(() => { alive.current = true; setIsTest(window.location.origin === process.env.NEXT_PUBLIC_ONESIGNAL_TEST_ORIGIN); setIsProduction(window.location.origin === productionOrigin); return () => { alive.current = false; }; }, []);
   function status(next: Phase, message = "") {
     if (alive.current) { setPhase(next); setDetail(message); }
   }
@@ -156,12 +157,12 @@ export function PushControl({userId,accessToken,isAdmin,employees}:{userId:strin
     } catch { status("error", "Browser permission request failed. Reload and retry."); }
   }
   async function testAssignment() {
-    if (sending || !isTest || !isAdmin) return;
+    if (sending || (!isTest && !isProduction) || !isAdmin) return;
     setSending(true); setTestStatus("");
     try {
-      const res = await fetch("/api/push/test", {method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+accessToken},body:JSON.stringify({recipient:testRecipient}),signal:AbortSignal.timeout(12000)});
+      const res = await fetch("/api/push/test", {method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+accessToken},body:JSON.stringify({recipient:isTest ? testRecipient : userId}),signal:AbortSignal.timeout(12000)});
       const data = await res.json();
-      const messages: Record<string,string> = {accepted:"Test alert accepted. Check the selected device.", no_subscribed_recipient:"No subscribed device found for that account.",not_configured:"Test API key missing.",provider_auth_failed:"Test API key rejected.",provider_rejected:"OneSignal rejected the test request.",not_confirmed:"Delivery request could not be confirmed."};
+      const messages: Record<string,string> = {accepted:"Test alert accepted. Check the selected device.", no_subscribed_recipient:"No subscribed device found for that account.",not_configured:"Notification API key missing.",provider_auth_failed:"Notification API key rejected.",provider_rejected:"OneSignal rejected the test request.",not_confirmed:"Delivery request could not be confirmed."};
       setTestStatus(messages[data.notification] || "Test request failed.");
     } catch { setTestStatus("Test request failed."); }
     finally { setSending(false); }
@@ -170,6 +171,6 @@ export function PushControl({userId,accessToken,isAdmin,employees}:{userId:strin
   return <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:4,maxWidth:240}}>
     <button type="button" className="icon-button" title={detail || labels[phase]} aria-label={labels[phase]} disabled={phase==="loading"||phase==="enabled"||phase==="blocked"||phase==="preview"} onClick={phase==="permission"?allow:prepare}><Bell size={18}/><span style={{fontSize:12}}>{labels[phase]}</span></button>
     {detail && <small role="status" style={{fontSize:11,lineHeight:1.3}}>{detail}</small>}
-    {isTest && isAdmin && phase==="enabled" && <div style={{display:"flex",flexDirection:"column",gap:4}}><select aria-label="Test notification recipient" value={testRecipient} onChange={e=>setTestRecipient(e.target.value)}><option value={userId}>My account (test)</option>{employees.map(e=><option key={e.id} value={e.id}>{e.full_name || e.email}</option>)}</select><button type="button" className="icon-button" disabled={sending} onClick={testAssignment}>{sending?"Sending…":"Send test assignment"}</button>{testStatus && <small role="status">{testStatus}</small>}</div>}
+    {(isTest || isProduction) && isAdmin && phase==="enabled" && <div style={{display:"flex",flexDirection:"column",gap:4}}><select aria-label="Test notification recipient" value={testRecipient} onChange={e=>setTestRecipient(e.target.value)}><option value={userId}>My account (test)</option>{isTest && employees.map(e=><option key={e.id} value={e.id}>{e.full_name || e.email}</option>)}</select><button type="button" className="icon-button" disabled={sending} onClick={testAssignment}>{sending?"Sending…":"Send test notification"}</button>{testStatus && <small role="status">{testStatus}</small>}</div>}
   </div>;
 }
