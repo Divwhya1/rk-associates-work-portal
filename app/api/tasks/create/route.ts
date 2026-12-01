@@ -1,4 +1,5 @@
-import { appId, authenticate, pushAlias } from "../../../../lib/push-auth";
+import { authenticate } from "../../../../lib/push-auth";
+import { sendTaskPush } from "../../../../lib/push-send";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
   const auth = await authenticate(request);
@@ -13,19 +14,9 @@ export async function POST(request: Request) {
     due_date: body.due_date || null, priority: body.priority, status: "Not Started", progress: 0
   }).select("id").single();
   if (error || !task) return Response.json({ error: error?.message || "Task creation failed" }, { status: 400 });
-  let notification = "not_configured";
-  const key = process.env.ONESIGNAL_APP_API_KEY;
-  if (key && process.env.ONESIGNAL_PUSH_ENABLED === "true") {
-    try {
-      const response = await fetch("https://api.onesignal.com/notifications?c=push", {
-        method: "POST", headers: { Authorization: "Key " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({ app_id: appId, include_aliases: { external_id: [pushAlias(employee.id)] }, target_channel: "push",
-          headings: { en: "RK ASSOCIATES" }, contents: { en: "A new task has been assigned to you. Open your work portal to view it." },
-          idempotency_key: task.id }), signal: AbortSignal.timeout(6000)
-      });
-      const result = await response.json();
-      notification = response.ok && result.id ? "accepted" : "not_confirmed";
-    } catch { notification = "not_confirmed"; }
+  let notification = "disabled";
+  if (process.env.VERCEL_ENV === "production" && process.env.ONESIGNAL_PUSH_ENABLED === "true") {
+    notification = await sendTaskPush(employee.id, false, task.id);
   }
   return Response.json({ id: task.id, notification }, { status: 201 });
 }
