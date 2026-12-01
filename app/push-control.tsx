@@ -42,9 +42,13 @@ function getSDK(appId: string): Promise<any> {
   return sdkPromise;
 }
 async function identity(token: string, userId: string) {
-  const res = await fetch("/api/push/identity", { method: "POST", headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(8000) });
-  if (!res.ok) throw new Error("Notification identity unavailable");
-  const data = await res.json();
+  const res = await fetch("/api/push/identity", { method: "POST", headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(18000) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const codes: Record<string,string> = {SESSION_MISSING:"Session missing", SESSION_REJECTED:"Session rejected; sign out and sign in again", SUPABASE_CONFIG:"Server database configuration missing", AUTH_SERVICE_ERROR:"Authentication service returned an error", PROFILE_READ_FAILED:"Employee profile could not be read", PROFILE_INACTIVE:"Employee profile is inactive or missing", AUTH_CONNECTION_FAILED:"Authentication connection failed", PUSH_KEY_MISSING:"Notification API key missing from deployment"};
+    throw new Error(codes[data?.code] || "Identity endpoint returned HTTP " + res.status);
+  }
+  if (!data) throw new Error("Invalid identity response");
   if (data.externalId !== userId || typeof data.alias !== "string" || !data.alias) throw new Error("Notification account mismatch");
   return data.alias as string;
 }
@@ -134,8 +138,9 @@ export function PushControl({userId,accessToken,isAdmin,employees}:{userId:strin
       sdkRef.current = sdk;
       aliasRef.current = alias;
       status(sdk.User?.PushSubscription?.optedIn && sdk.User?.PushSubscription?.id && sdk.User?.PushSubscription?.token && sdk.Notifications?.permission ? "enabled" : "permission");
-    } catch {
-      status("error", "Failed at " + step + ". Your tasks are unaffected. Refresh and retry once.");
+    } catch (error) {
+      const reason = step === "account verification" ? (error instanceof Error ? error.message : "Unknown verification error") : "Check browser and OneSignal settings";
+      status("error", "Failed at " + step + ": " + reason + ". Your tasks are unaffected.");
     }
   }
   async function allow() {
