@@ -15,8 +15,11 @@ export async function authenticate(request: Request) {
   return { db, user, profile };
 }
 
-export function pushAlias(userId: string) {
-  const key = process.env.ONESIGNAL_APP_API_KEY;
+export function isTestPush() {
+  return process.env.VERCEL_ENV === "preview" && Boolean(process.env.NEXT_PUBLIC_ONESIGNAL_TEST_APP_ID);
+}
+export function pushAlias(userId: string, test = false) {
+  const key = test ? process.env.ONESIGNAL_TEST_API_KEY : process.env.ONESIGNAL_APP_API_KEY;
   if (!key) throw new Error("Push unavailable");
-  return createHmac("sha256", key).update("rk-associates:web-push:v1:" + userId).digest("hex");
+  return createHmac("sha256", key).update("rk-associates:web-push:v1:" + (test ? "test:" : "") + userId).digest("hex");
 }
