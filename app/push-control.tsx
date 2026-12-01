@@ -106,14 +106,18 @@ export function PushControl({userId,accessToken}:{userId:string;accessToken:stri
       return;
     }
     const current = generation;
+    const preview = window.location.origin !== productionOrigin;
+    let step = "account verification";
     status("loading");
     try {
-      const alias = await identity(accessToken,userId);
+      const alias = preview ? null : await identity(accessToken,userId);
+      step = "OneSignal SDK initialization";
       const sdk = await getSDK(appId);
       if (!alive.current || current !== generation) return;
       if (!sdk.Notifications?.isPushSupported?.()) { status("blocked", "Push is not supported in this browser."); return; }
-      if (sdk.User?.externalId !== alias) {
-        await sdk.User?.PushSubscription?.optOut();
+      step = "OneSignal account linking";
+      if (!preview && sdk.User?.externalId !== alias) {
+        if (sdk.User?.PushSubscription?.optedIn) await sdk.User.PushSubscription.optOut();
         await sdk.login(alias);
       }
       if (!alive.current || current !== generation) {
@@ -122,14 +126,15 @@ export function PushControl({userId,accessToken}:{userId:string;accessToken:stri
       }
       sdkRef.current = sdk;
       aliasRef.current = alias;
-      status(sdk.User?.PushSubscription?.optedIn && sdk.Notifications?.permission ? "enabled" : "permission");
+      status(sdk.User?.PushSubscription?.optedIn && sdk.User?.PushSubscription?.id && sdk.User?.PushSubscription?.token && sdk.Notifications?.permission ? "enabled" : "permission");
     } catch {
-      status("error", "Notification setup failed. Refresh the page and try again. Your tasks are unaffected.");
+      status("error", "Failed at " + step + ". Your tasks are unaffected. Refresh and retry once.");
     }
   }
   async function allow() {
     const sdk = sdkRef.current;
-    if (!sdk || !aliasRef.current || sdk.User?.externalId !== aliasRef.current) {
+    const preview = window.location.origin !== productionOrigin;
+    if (!sdk || (!preview && (!aliasRef.current || sdk.User?.externalId !== aliasRef.current))) {
       status("error", "Account is not ready for notifications. Reload and retry.");
       return;
     }
@@ -137,7 +142,8 @@ export function PushControl({userId,accessToken}:{userId:string;accessToken:stri
       await sdk.Notifications.requestPermission();
       if (sdk.Notifications.permission) {
         await sdk.User.PushSubscription.optIn();
-        status(sdk.User.PushSubscription.optedIn ? "enabled" : "permission", sdk.User.PushSubscription.optedIn ? "" : "Subscription pending; click again to check.");
+        const subscribed = Boolean(sdk.User.PushSubscription.optedIn && sdk.User.PushSubscription.id && sdk.User.PushSubscription.token);
+        status(subscribed ? "enabled" : "permission", subscribed ? (preview ? "Test browser subscribed." : "") : "Subscription pending; click again to check.");
       } else {
         status("blocked", "Permission not granted. Check browser site settings and reload.");
       }
