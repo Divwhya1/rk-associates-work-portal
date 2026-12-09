@@ -186,12 +186,12 @@ async function signIn(e: React.FormEvent) {
   const inProgress = tasks.filter(t => t.status === "In Progress").length;
   const pending = tasks.filter(t => t.status === "Not Started" || t.status === "Blocked" || t.status === "Under Review").length;
 
-  if (!ready) return <main className="loading-screen"><div className="brand-mark">RK</div><p>Preparing your workspace…</p></main>;
+  if (!ready) return <main className="loading-screen"><div className="brand-mark" style={{background:"#142b46",color:"#fff"}}>RK</div><p>Preparing your workspace…</p></main>;
 
   if (!session || !profile) return (
     <main className="login-page">
       <section className="login-card">
-        <div className="brand-lockup"><div className="brand-mark">RK</div><div><strong>RK ASSOCIATES</strong><span>WORK MANAGEMENT PORTAL</span></div></div>
+        <div className="brand-lockup"><div className="brand-mark" style={{background:"#142b46",color:"#fff"}}>RK</div><div><strong>RK Workspace</strong><span>RK ASSOCIATES</span></div></div>
         <div className="login-copy"><div className="eyebrow">SECURE EMPLOYEE ACCESS</div><h1>Welcome back.</h1><p>Sign in to manage tasks, deadlines and company work.</p></div>
         {!supabase && <div className="notice error"><AlertCircle size={17}/> Backend setup is required. Add your Supabase project values to <code>.env.local</code>.</div>}
         <form onSubmit={forgot ? requestReset : signIn} className="login-form">
@@ -239,7 +239,7 @@ async function signIn(e: React.FormEvent) {
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand-lockup sidebar-brand"><div className="brand-mark">RK</div><div><strong>RK ASSOCIATES</strong><span>WORK PORTAL</span></div></div>
+        <div className="brand-lockup sidebar-brand"><div className="brand-mark" style={{background:"#142b46",color:"#fff"}}>RK</div><div><strong>RK Workspace</strong><span>RK ASSOCIATES</span></div></div>
         <div className="nav-caption">WORKSPACE</div>
         <nav>{navItems.map(item => { const Icon = item.icon; return <button key={item.label} className={`nav-item ${section === item.label ? "active" : ""}`} onClick={() => setSection(item.label)}><Icon size={18}/>{item.label}{item.label === "Overdue" && overdue > 0 && <span className="nav-count">{overdue}</span>}</button>; })}</nav>
         <div className="sidebar-bottom"><div className="help-card"><ShieldCheck size={18}/><strong>Secure workspace</strong><span>Your account access is managed by the administrator.</span></div><button className="nav-item signout" onClick={signOut}><LogOut size={18}/> Sign out</button></div>
