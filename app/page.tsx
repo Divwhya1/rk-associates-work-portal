@@ -31,6 +31,7 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [loginMessage, setLoginMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [section, setSection] = useState("Overview");
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -95,6 +96,20 @@ async function signIn(e: React.FormEvent) {
 
   setLoading(false);
 }
+
+  async function requestReset(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || loading) return;
+    setLoading(true);
+    setLoginMessage("");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + "/reset-password"
+      });
+      setLoginMessage(error ? "Unable to request a reset right now. Please try again later or contact the administrator." : "If your account is registered, a reset link will be sent to your email. Check your spam folder too.");
+    } catch { setLoginMessage("Unable to request a reset. Please try again later."); }
+    finally { setLoading(false); }
+  }
 
   async function signOut() {
     await disconnectPush();
@@ -179,7 +194,7 @@ async function signIn(e: React.FormEvent) {
         <div className="brand-lockup"><div className="brand-mark">RK</div><div><strong>RK ASSOCIATES</strong><span>WORK MANAGEMENT PORTAL</span></div></div>
         <div className="login-copy"><div className="eyebrow">SECURE EMPLOYEE ACCESS</div><h1>Welcome back.</h1><p>Sign in to manage tasks, deadlines and company work.</p></div>
         {!supabase && <div className="notice error"><AlertCircle size={17}/> Backend setup is required. Add your Supabase project values to <code>.env.local</code>.</div>}
-        <form onSubmit={signIn} className="login-form">
+        <form onSubmit={forgot ? requestReset : signIn} className="login-form">
           
 <label htmlFor="email">Personal email address</label>
 <input
@@ -191,6 +206,7 @@ async function signIn(e: React.FormEvent) {
   required
 />
 
+{!forgot && <>
 <label htmlFor="password">Password</label>
 <input
   id="password"
@@ -200,12 +216,14 @@ async function signIn(e: React.FormEvent) {
   onChange={e => setPassword(e.target.value)}
   required
 />
+</>}
 
 <button className="primary-button" disabled={!supabase || loading}>
-  {loading ? "Signing in…" : "Sign in"}
+  {loading ? (forgot ? "Sending…" : "Signing in…") : (forgot ? "Send reset link" : "Sign in")}
   <ArrowUpRight size={17}/>
 </button>
 </form>
+        <button type="button" disabled={loading} onClick={() => { setForgot(!forgot); setLoginMessage(""); setPassword(""); }} style={{background:"none",border:0,color:"inherit",textDecoration:"underline",cursor:"pointer",marginTop:12}}>{forgot ? "Back to sign in" : "Forgot password?"}</button>
 
         {loginMessage && <div className="notice">{loginMessage}</div>}
         <div className="login-foot"><ShieldCheck size={15}/> Access is limited to invited RK ASSOCIATES accounts.</div>
