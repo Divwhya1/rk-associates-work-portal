@@ -32,7 +32,7 @@ export default function ResetPassword() {
     finally { setBusy(false); }
   }
   return <main className="login-page"><section className="login-card">
-    <div className="brand-lockup"><div className="brand-mark">RK</div><div><strong>RK ASSOCIATES</strong><span>WORK MANAGEMENT PORTAL</span></div></div>
+    <div className="brand-lockup"><div className="brand-mark" style={{background:"#142b46",color:"#fff"}}>RK</div><div><strong>RK Workspace</strong><span>RK ASSOCIATES</span></div></div>
     <div className="login-copy"><h1>Reset password</h1><p>Choose a new password for your work account.</p></div>
     {valid && <form className="login-form" onSubmit={submit}>
       <label htmlFor="new-password">New password</label><input id="new-password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)}/>
